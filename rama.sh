@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ==============================================================================
-#  rama.sh — Script de Sincronización y Despliegue Premium
+#  rama.sh — Script de Sincronización TOTAL
 #  Proyecto: Riesgo Sísmico (Visor Cartográfico)
 #  Repositorio: https://github.com/evalenciEAFIT/riesgo_sismico
 # ==============================================================================
@@ -20,7 +20,7 @@ TARGET_DIR="/home/edi/SISMOS2026EAFIT"
 GITHUB_REPO="https://github.com/evalenciEAFIT/riesgo_sismico"
 BRANCH="main"
 
-echo -e "${CYAN}🚀 Iniciando proceso de sincronización para: ${YELLOW}riesgo_sismico${NC}"
+echo -e "${CYAN}🚀 Iniciando sincronización TOTAL (incluyendo datos) para: ${YELLOW}riesgo_sismico${NC}"
 
 # 1. Preparar Directorio de Destino
 if [ ! -d "$TARGET_DIR" ]; then
@@ -28,8 +28,8 @@ if [ ! -d "$TARGET_DIR" ]; then
     mkdir -p "$TARGET_DIR"
 fi
 
-# 2. Sincronización Inteligente (Excluyendo datos pesados)
-echo -e "${BLUE}▶ Sincronizando código fuente (excluyendo datos pesados)...${NC}"
+# 2. Sincronización Completa (Sin exclusiones de datos)
+echo -e "${BLUE}▶ Sincronizando todos los archivos y datos...${NC}"
 rsync -av --delete \
     --exclude='venv/' \
     --exclude='__pycache__/' \
@@ -37,69 +37,51 @@ rsync -av --delete \
     --exclude='*.pyc' \
     --exclude='.pytest_cache' \
     --exclude='.env' \
-    --exclude='data/*.gpkg' \
-    --exclude='data/**/*.gpkg' \
-    --exclude='data/*.xlsx' \
-    --exclude='data/**/*.xlsx' \
-    --exclude='README.pdf' \
     "$SOURCE_DIR/" "$TARGET_DIR/"
 
-# 3. Inicialización/Configuración del Repositorio Git en el destino
+# 3. Inicialización/Configuración del Repositorio Git
 cd "$TARGET_DIR" || exit
 
 if [ ! -d ".git" ]; then
-    echo -e "${BLUE}▶ Inicializando repositorio Git en destino...${NC}"
+    echo -e "${BLUE}▶ Inicializando repositorio Git...${NC}"
     git init -b "$BRANCH"
 fi
 
 # Asegurar Remote Correcto
-CURRENT_REMOTE=$(git remote get-url origin 2>/dev/null)
-if [ "$CURRENT_REMOTE" != "$GITHUB_REPO" ]; then
-    echo -e "${YELLOW}ℹ Configurando remote origin a: $GITHUB_REPO${NC}"
-    git remote remove origin 2>/dev/null
-    git remote add origin "$GITHUB_REPO"
-fi
+git remote remove origin 2>/dev/null
+git remote add origin "$GITHUB_REPO"
 
-# 4. Crear .gitignore preventivo en el destino (para evitar subidas accidentales)
-echo -e "${BLUE}▶ Asegurando .gitignore en destino...${NC}"
+# 4. .gitignore Permisivo (Solo ignora lo estrictamente necesario)
+echo -e "${BLUE}▶ Actualizando .gitignore para permitir datos...${NC}"
 cat <<EOF > .gitignore
 venv/
 __pycache__/
 *.pyc
 .env
 .pytest_cache
-*.gpkg
-*.xlsx
-*.pdf
-data/municipios/*/
 EOF
 
 # 5. Operaciones de Git
-echo -e "${BLUE}▶ Preparando commit...${NC}"
+echo -e "${BLUE}▶ Preparando commit con datos...${NC}"
 git add .
 
 if git diff --cached --quiet; then
-    echo -e "${YELLOW}ℹ Sin cambios pendientes para subir.${NC}"
+    echo -e "${YELLOW}ℹ No hay cambios nuevos para subir.${NC}"
 else
-    COMMIT_MSG="Update: $(date '+%Y-%m-%d %H:%M') - Estructura optimizada"
+    COMMIT_MSG="Full Backup: $(date '+%Y-%m-%d %H:%M') - Incluye carpeta data"
     git commit -m "$COMMIT_MSG"
-    echo -e "${GREEN}✓ Cambios comprometidos localmente.${NC}"
+    echo -e "${GREEN}✓ Cambios (incluyendo data/) comprometidos localmente.${NC}"
 fi
 
-# 6. Despliegue a GitHub
-echo -e "${BLUE}▶ Sincronizando con GitHub ($BRANCH)...${NC}"
-# Intentamos un pull previo para evitar conflictos
-git pull origin "$BRANCH" --rebase 2>/dev/null || true
-
-if git push origin "$BRANCH"; then
+# 6. Despliegue TOTAL a GitHub
+echo -e "${BLUE}▶ Subiendo todo a GitHub (esto puede tardar por el tamaño de data/)...${NC}"
+# Usamos force para asegurar que el repositorio remoto refleje exactamente el estado local con datos
+if git push origin "$BRANCH" --force; then
     echo -e "${GREEN}╔════════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${GREEN}║  ✓ DESPLIEGUE COMPLETADO EN RIESGO_SISMICO                     ║${NC}"
+    echo -e "${GREEN}║  ✓ RESPALDO TOTAL COMPLETADO EXITOSAMENTE                      ║${NC}"
     echo -e "${GREEN}╚════════════════════════════════════════════════════════════════╝${NC}"
 else
     echo -e "${RED}✘ Error al subir a GitHub.${NC}"
-    echo -e "${YELLOW}💡 Sugerencias:${NC}"
-    echo -e "   1. Verifica tu conexión a internet."
-    echo -e "   2. Asegúrate de tener permisos en $GITHUB_REPO"
-    echo -e "   3. Si es la primera vez, corre: git push -u origin $BRANCH"
+    echo -e "${YELLOW}💡 Verifica que ningún archivo individual supere los 100MB.${NC}"
     exit 1
 fi

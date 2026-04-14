@@ -3,7 +3,3 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache
-*.gpkg
-*.xlsx
-*.pdf
-data/municipios/*/
